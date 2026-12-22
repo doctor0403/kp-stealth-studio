@@ -1,0 +1,144 @@
+# Stealth Complete Edition — Complete Step-by-Step User & Developer Guide
+
+Welcome to **Stealth Complete Edition**. This package contains everything you need to customize, flash, recover, and manage both your **Turtle Beach Stealth Ultra Controller (`LBX1482`)** and **Turtle Beach Stealth Pro Xbox Headset (`8599`)**—using either your **Android phone/tablet (`KP_Stealth_Studio.apk`)** or the included **Windows `.bat` & macOS tools**.
+
+---
+
+## Folder Map
+
+```
+Stealth_Complete_Edition/
+├── README.md                              <-- You are here (Full Step-by-Step Guide)
+├── Android_APK/
+│   ├── KP_Stealth_Studio.apk              <-- Standalone Android App (Controller + Headset)
+│   └── README.md
+├── Controller_Stealth_Ultra/
+│   ├── 1_RECOVER_CONTROLLER.bat           <-- Step 1 (If bricked/bootlooping): Unbrick to Update Mode
+│   ├── 2_FLASH_THIS_ONE_WORKS_V2.bat      <-- Step 2: Starts local port 8482 firmware server
+│   ├── recover_stealth.ps1                <-- PowerShell HID recovery engine (called by .bat #1)
+│   ├── serve_cfw.ps1                      <-- PowerShell HTTP server + UWP loopback (called by .bat #2)
+│   ├── LBX1482_GTA6_V2_ULTIMATE.wkfw      <-- Patched V2 Controller Firmware (3,060,478 bytes)
+│   ├── LBX1482_GTA6_V2_ULTIMATE_MD5.bin   <-- Matching MD5 checksum
+│   ├── LBX1482.wkfw & LBX1482_MD5.bin     <-- Identical copies named LBX1482
+│   ├── Stock_Backup/
+│   │   └── LBX1482_stock_v1.1.4.wkfw      <-- 100% Factory Stock Backup
+│   └── README.md
+├── Headset_Stealth_Pro/
+│   ├── stealth_pro_xbox_headset_PATCHED.hex  <-- Patched V2 Headset Firmware (Wheel + Mode + Sidetone)
+│   ├── flash_stealth_pro                     <-- Native macOS USB-C flasher
+│   ├── flash_stealth_pro.c                   <-- C source for macOS flasher
+│   ├── Stock_Backup/
+│   │   └── 8599_firmware.hex                 <-- 100% Factory Stock v4.14.1311 Backup
+│   └── README.md
+└── Documentation/
+    └── stealth_studio_complete_architecture.md  <-- Full 10-Page Technical Reference
+```
+
+---
+
+## Part 1: Why the `.bat` Files & Local Server Exist (How the Controller Flash Trick Works)
+
+If you try to just open **Turtle Beach Control Center 2** on Windows, it normally downloads official stock firmware (`LBX1482.wkfw` and `LBX1482_MD5.bin`) from Turtle Beach's cloud server. It does **not** have a built-in "Browse for `.wkfw` file" button.
+
+To make Control Center 2 flash **your custom `.wkfw` firmware** safely using its own official USB flashing engine:
+1. **Local Firmware Server (`serve_cfw.ps1`):**
+   We spin up a lightweight HTTP server right on your PC at **`http://127.0.0.1:8482/`** that serves two exact URLs Control Center 2 asks for:
+   - `http://127.0.0.1:8482/LBX1482_MD5.bin`
+   - `http://127.0.0.1:8482/LBX1482.wkfw`
+2. **UWP Loopback Exemption (`CheckNetIsolation`):**
+   Control Center 2 is a Windows Store (UWP) app (`TurtleBeachInc.TurtleBeachControlCenter2_3pzeze0ym1bc2`). By default, Windows blocks UWP apps from talking to `127.0.0.1` (`localhost`). `serve_cfw.ps1` automatically runs `CheckNetIsolation LoopbackExempt -a` so Control Center 2 is allowed to connect to your local server.
+3. **Why You Need the `.bat` Files:**
+   Windows blocks double-clicking `.ps1` PowerShell scripts directly by default (`ExecutionPolicy`). Each `.bat` file is a one-click launcher that runs PowerShell with `-ExecutionPolicy Bypass`, cleans up any stale server on port `8482`, and starts the exact script you need:
+   - **`1_RECOVER_CONTROLLER.bat`** → Runs `recover_stealth.ps1` to rescue a bootlooping/bricked controller.
+   - **`2_FLASH_THIS_ONE_WORKS_V2.bat`** → Runs `serve_cfw.ps1` to serve `LBX1482_GTA6_V2_ULTIMATE.wkfw` to Control Center 2.
+
+---
+
+## Part 2: Step-by-Step — Flashing & Recovering the Stealth Ultra Controller (Windows)
+
+### Step A: If Your Controller Is Bootlooping or Won't Turn On (`1_RECOVER_CONTROLLER.bat`)
+1. Plug the controller directly into your Windows PC via **USB-C** (do **not** use the wireless dongle).
+2. Double-click **`Controller_Stealth_Ultra/1_RECOVER_CONTROLLER.bat`**.
+3. `recover_stealth.ps1` scans USB HID for the Actions USB ISP recovery device (`VID 0x2E2C`, `PID 0x6026`) and sends `CMD_CONNECT` (`0xAE`) + `CMD_RUN_LDROM` (`0xAC`).
+4. Within ~2–3 seconds, the controller exits the bootloop and enumerates in **`Stealth Ultra Controller Update` (LDRM) mode (`VID 0x10F5`, `PID 0x7074`)**.
+
+*(Note: You can also do this from your Android phone/tablet using the **Unbrick ISP** button in `KP_Stealth_Studio.apk`!)*
+
+### Step B: Flashing the Custom Firmware (`2_FLASH_THIS_ONE_WORKS_V2.bat`)
+1. Double-click **`Controller_Stealth_Ultra/2_FLASH_THIS_ONE_WORKS_V2.bat`**.
+2. Wait until the black PowerShell window says:
+   `[3] Serving on http://127.0.0.1:8482/ -- Ready!`
+   *(Leave this window open while flashing!)*
+3. Open **Turtle Beach Control Center 2** with the controller plugged in via USB-C.
+4. Go to Firmware Update and click **Force Update** / **Update All** (this ensures **both** the Main Controller MCU and the OLED Command Display update 100%).
+5. Watch the PowerShell window—you will see Control Center 2 request `/LBX1482_MD5.bin` and `/LBX1482.wkfw` and deliver all `3,060,478` bytes.
+6. Wait until the controller reboots back to the Home Screen, then press `Ctrl+C` or close the PowerShell window.
+
+---
+
+## Part 3: Step-by-Step — Using the Android App (`KP_Stealth_Studio.apk`)
+
+You can customize **both** the controller and the headset, preview animations live, and flash the headset directly from an Android phone or tablet—no PC or Mac required.
+
+### Installing the APK
+1. Copy `Android_APK/KP_Stealth_Studio.apk` onto your Android device.
+2. Tap it in your file manager and allow **Install from unknown sources** if prompted.
+3. Open **KP Stealth Studio**.
+
+### Using the Controller Tab in the App
+1. **Live 50 FPS Preview:** Watch the 11-LED ring and center OLED display animate in real time at Slow (`5.76s`), Medium (`2.88s`), or Fast (`1.52s`) speeds across all **20 lighting effects**.
+2. **Custom Color & Animation Designer:** Pick any of the 8 palettes (`Vice Neon` through `Ultra Violet`), tap any of the 12 LED dots to recolor it, and choose your global **UI Accent Color**.
+3. **Vibration & OLED Customization:** Adjust the `0–20` vibration cap slider, edit your **Home Screen Message**, **App Header Title**, and **Version Label**, or tap **Pick Custom OLED Wallpaper** to load any image from your gallery (automatically scaled to `320×172` RGB565 and LZ4-compressed).
+4. **Build & Verify `.wkfw`:** Tap **Build & Verify `.wkfw`**. The app encrypts and verifies your custom firmware on-device and saves `LBX1482_CUSTOM.wkfw` + `LBX1482_CUSTOM_MD5.bin` to `Android/data/com.kp.stealthstudio/files/firmware/`.
+
+### Using the Headset Tab in the App (Direct USB-C Flashing)
+1. Plug your **Stealth Pro Xbox Headset** directly into your Android phone/tablet via **USB-C OTG** (use the USB-C port on the headset itself, not the transmitter).
+2. Tap **Allow USB** when Android prompts for USB permission.
+3. Customize your **Side Mode Button** gestures (`Single Press`, `Double Press`, `Hold`, `Triple Press`) and **Mic Monitoring / Sidetone Boost** (`Stock`, `Boosted -18..+16 dB`, or `Max Overdrive -12..+20 dB`) + boot default step (`0–23`).
+4. Tap **Flash Headset (USB-C)**. The app switches the headset to PIC32 Bootloader (`0x219B`), erases application flash, streams every Intel HEX record, signs flash, and reboots the headset automatically.
+5. Tap **Restore Stock** anytime to return to 100% factory `v4.14.1311`.
+
+---
+
+## Part 4: Step-by-Step — Flashing the Stealth Pro Headset on macOS
+
+If you prefer flashing the headset from a Mac:
+1. Plug the headset directly into your Mac via USB-C.
+2. Open Terminal inside `Headset_Stealth_Pro/`:
+   ```bash
+   ./flash_stealth_pro --status
+   ./flash_stealth_pro --flash stealth_pro_xbox_headset_PATCHED.hex
+   ```
+3. To restore factory stock `v4.14.1311`:
+   ```bash
+   ./flash_stealth_pro --flash Stock_Backup/8599_firmware.hex
+   ```
+
+---
+
+## Part 5: What Each Custom Firmware Does
+
+### 5.1 Stealth Ultra Controller (`LBX1482_GTA6_V2_ULTIMATE.wkfw` — *This One Works V2*)
+- **Zero Bootloops (`MEMORYCTL` SRAM Fix):** Moves all custom firmware and macro buffers out of `0xbfc3f800` (which the controller's Bluetooth hardware claims during boot) into the safe unused CPU SRAM gap (`0xbfc485c0..0xbfc487ff`) with strict 32-byte encryption block alignment.
+- **20 Silky-Smooth 50 FPS Lighting Effects:** Replaces the choppy stock animations with a 12.4 fixed-point sub-degree phase engine (`5.76s` Slow / `2.88s` Med / `1.52s` Fast per 360° cycle) across all 11 LEDs:
+  - *Spectrum Flow, Deep Breathing, Smooth Comet, Dual Chase, Neon Wave, Heartbeat, Water Ripple, Plasma Drift, Knight Rider, Aurora, Twin Cruiser, Miami Rainbow, Starlight, Dual Collide, Prism Fan, Phosphor Radar, Digital Rain, Hyperdrive, Miami Sunset,* and *Cyber Wing*.
+- **Home Screen Quick Shortcuts:**
+  - **`X` Button (Left Hex):** Cycles through all 20 lighting effects on the fly and activates Dynamic Mode 2.
+  - **`B` Button (Right Hex):** Toggles **Battery Saver ECO** mode on the fly.
+- **8 × 12 Vice City RGB Palettes & Full-Bleed Neon Pink OLED Theme:** Custom Jason & Lucia Vice City Home Screen artwork, `KP` boot splash screens, neon pink (`#ff2a9d`) UI accents, and clean `TRIGGERS` menu labels (`RECORDER` text removed).
+- **0–20 Vibration Overdrive:** Doubles the Vibration menu slider from `0–10` to `0–20` (with 2-tier stacked pink bars) and scales all 8 rumble motor channels smoothly from `40%` to `100%` duty.
+- **Profile 6 Combo Recorder (Profiles 1–5 & 7–10 stay 100% stock, analog triggers stay normal):**
+  - **Record:** Switch to **Profile 6** → **hold `P1` (or `P4` if bound to `P4`) for ~1.2s** (1 rumble pulse) → release and perform your combo (buttons, triggers, sticks).
+  - **Save & Bind:** Tap **`P1`** to bind to `P1` or **`P4`** to bind to `P4` (2 pulses confirm).
+  - **Play / Loop / Stop:** **Single-tap** bound paddle to play once; **double-tap** to loop continuously; **tap once** anytime to stop.
+
+### 5.2 Stealth Pro Xbox Headset (`stealth_pro_xbox_headset_PATCHED.hex` — *v4.14.1311 CFW v2*)
+- **Game / Chat Mix as Default Slide Wheel:** Sets the Slide Wheel to **Game / Chat Mix** immediately at boot and keeps it active permanently (never times out back to Master Volume).
+- **Remapped Side Mode Button (`btn 0x0B`):**
+  - **Single Press:** Toggles the wheel to **Master Volume** (press again or wait 10s idle to auto-revert to Game/Chat Mix).
+  - **Double Press:** Toggles the wheel to **Mic Monitoring / Sidetone Intensity** (double-press again or wait 10s idle to auto-revert to Game/Chat Mix).
+  - **Hold / Long Press:** Cycles through all **5 Audio / EQ Presets** (`Signature Sound → Bass Boost → Bass+Treble → Vocal → Custom`).
+  - **Triple Press:** Cleanly **Powers Off** the headset (notifies transmitter, plays prompt/LED fade, saves settings, cuts battery rail).
+- **Mic Monitoring Forced ON + Boosted Sidetone (`-18..+16 dB`):** Forces Mic Monitoring ON at boot (default step `20` = `+11 dB`, step `0` = `-128 dB` mute) and boosts the 24-step Knowles IA8201 DSP gain table from stock `-37..-15 dB` up to `-18..+16 dB` (`+31 dB` / `~35.5×` louder than stock max).
+- **Customizable in Android APK:** Using `KP_Stealth_Studio.apk`, you can reassign Single/Double/Hold/Triple press actions or switch between `Stock`, `Boosted`, and `Max Overdrive (-12..+20 dB)` curves and flash straight over USB-C.
+
